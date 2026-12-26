@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Studio Mic Tester</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+        }
+        /* Subtle studio grid background */
+        .studio-bg {
+            background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        /* Custom audio player styling for dark mode */
+        audio {
+            height: 40px;
+            border-radius: 0.75rem;
+            filter: invert(0.92) hue-rotate(180deg);
+        }
+    </style>
+</head>
+<body class="studio-bg min-h-screen flex flex-col justify-between antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Main Container -->
+    <main class="w-full max-w-4xl mx-auto px-4 py-6 sm:py-10 flex-grow">
+        
+        <!-- Header -->
+        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 sm:mb-8">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+                    <!-- Inline Microphone SVG Icon -->
+                    <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="12" y1="19" x2="12" y2="23"></line>
+                        <line stroke-linecap="round" stroke-linejoin="round" x1="8" y1="23" x2="16" y2="23"></line>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">Studio Mic Tester</h1>
+                    <p class="text-xs sm:text-sm text-slate-400">Real-time waveform, peak/RMS meter &amp; voice check</p>
+                </div>
+            </div>
+
+            <!-- Live Status Badge -->
+            <div id="statusBadge" class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs sm:text-sm font-medium text-slate-300 self-start sm:self-auto shadow-inner">
+                <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500 transition-colors duration-200"></span>
+                <span id="statusText">Ready</span>
+            </div>
+        </header>
+
+        <!-- Error / Message Banner (Replaces alert()) -->
+        <div id="errorBanner" class="hidden mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-sm flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span id="errorMessage">An error occurred.</span>
+            </div>
+            <button id="dismissError" class="text-rose-400 hover:text-rose-200 font-semibold px-2 py-0.5 rounded-lg hover:bg-rose-500/20 transition">Dismiss</button>
+        </div>
+
+        <!-- Primary Studio Card -->
+        <section class="bg-slate-900/80 backdrop-blur-md border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-6">
+
+            <!-- Controls Row: Device Selector + Start/Stop Buttons -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+                <div class="md:col-span-6">
+                    <label for="micSelect" class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                        Input Device
+                    </label>
+                    <div class="relative">
+                        <select id="micSelect" class="w-full appearance-none bg-slate-950 border border-slate-700 hover:border-slate-600 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 rounded-xl px-4 py-3 pr-10 text-sm text-slate-100 outline-none transition cursor-pointer">
+                            <option value="">Default Microphone</option>
+                        </select>
+                        <svg class="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="md:col-span-6 flex flex-wrap sm:flex-nowrap gap-3">
+                    <button id="startBtn" class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-semibold text-sm shadow-lg shadow-emerald-500/20 transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        Start Mic
+                    </button>
+                    <button id="stopBtn" disabled class="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] text-slate-200 border border-slate-700 font-semibold text-sm transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <rect x="6" y="6" width="12" height="12" rx="2"/>
+                        </svg>
+                        Stop Mic
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Waveform Canvas -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <span>Live Waveform</span>
+                    <span id="sampleRateLabel" class="font-mono text-slate-500">-- Hz</span>
+                </div>
+                <div class="relative w-full h-44 sm:h-56 bg-slate-950 rounded-2xl border border-slate-800 overflow-hidden shadow-inner">
+                    <canvas id="waveformCanvas" class="w-full h-full block"></canvas>
+                    <!-- Center Reference Line Overlay Label -->
+                    <div id="waveformIdlePrompt" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <p class="text-xs sm:text-sm text-slate-500 bg-slate-950/75 px-3.5 py-1.5 rounded-full border border-slate-800">
+                            Click <strong class="text-emerald-400">Start Mic</strong> to see live audio
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Volume / Level Meter Section -->
+            <div class="bg-slate-950/70 rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Input Level Meter</span>
+                    <div class="flex items-center gap-4 text-xs font-mono">
+                        <div>
+                            <span class="text-slate-500">RMS:</span>
+                            <span id="rmsPercent" class="text-emerald-400 font-semibold ml-1">0%</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500">PEAK:</span>
+                            <span id="peakPercent" class="text-amber-400 font-semibold ml-1">0%</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500">LEVEL:</span>
+                            <span id="dbValue" class="text-slate-200 font-semibold ml-1">-∞ dB</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Horizontal Meter Bar -->
+                <div class="relative w-full h-6 bg-slate-900 rounded-xl overflow-hidden border border-slate-800">
+                    <!-- RMS Level Fill -->
+                    <div id="rmsBar" class="h-full w-0 transition-[width] duration-75 ease-out rounded-r-sm" style="background: linear-gradient(90deg, #10b981 0%, #84cc16 60%, #f59e0b 82%, #ef4444 100%);"></div>
+                    <!-- Peak Hold Indicator Marker -->
+                    <div id="peakMarker" class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_rgba(255,255,255,0.85)] rounded-full transition-[left] duration-75 ease-out" style="left: 0%;"></div>
+                    <!-- Subtle dB Tick Lines -->
+                    <div class="absolute inset-0 flex justify-between px-4 pointer-events-none opacity-20">
+                        <span class="h-full border-l border-slate-300"></span>
+                        <span class="h-full border-l border-slate-300"></span>
+                        <span class="h-full border-l border-slate-300"></span>
+                        <span class="h-full border-l border-slate-300"></span>
+                    </div>
+                </div>
+
+                <!-- Scale Labels -->
+                <div class="flex justify-between text-[10px] font-mono text-slate-500 px-1">
+                    <span>-60 dB</span>
+                    <span>-30 dB</span>
+                    <span>-12 dB</span>
+                    <span>-6 dB</span>
+                    <span>0 dB (Clip)</span>
+                </div>
+            </div>
+
+            <!-- Record & Playback Section -->
+            <div class="bg-slate-950/70 rounded-2xl border border-slate-800/90 p-4 sm:p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-semibold text-white">Voice Clip Check</h2>
+                        <p class="text-xs text-slate-400">Record a quick sample to test clarity and background noise.</p>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span id="recordTimer" class="hidden font-mono text-xs px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-400 border border-rose-500/30">00:00</span>
+                        <button id="recordBtn" disabled class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm shadow-lg shadow-rose-500/20 transition cursor-pointer">
+                            <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
+                            Record Clip
+                        </button>
+                        <button id="stopRecordBtn" disabled class="hidden inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-100 border border-slate-600 font-semibold text-xs sm:text-sm transition cursor-pointer">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-rose-400"></span>
+                            Stop Recording
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Playback Container -->
+                <div id="playbackContainer" class="hidden pt-2 border-t border-slate-800/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <audio id="audioPlayback" controls class="w-full flex-grow"></audio>
+                    <button id="clearClipBtn" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-medium text-slate-300 transition shrink-0 cursor-pointer">
+                        Clear Clip
+                    </button>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full max-w-4xl mx-auto px-4 pb-6 text-center text-xs text-slate-500">
+        Audio is processed locally in your browser via Web Audio API. Nothing is uploaded anywhere.
+    </footer>
+
+    <script>
+        // --- DOM Elements ---
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const micSelect = document.getElementById('micSelect');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const errorBanner = document.getElementById('errorBanner');
+        const errorMessage = document.getElementById('errorMessage');
+        const dismissError = document.getElementById('dismissError');
+        const waveformCanvas = document.getElementById('waveformCanvas');
+        const waveformIdlePrompt = document.getElementById('waveformIdlePrompt');
+        const sampleRateLabel = document.getElementById('sampleRateLabel');
+        const rmsBar = document.getElementById('rmsBar');
+        const peakMarker = document.getElementById('peakMarker');
+        const rmsPercent = document.getElementById('rmsPercent');
+        const peakPercent = document.getElementById('peakPercent');
+        const dbValue = document.getElementById('dbValue');
+        const recordBtn = document.getElementById('recordBtn');
+        const stopRecordBtn = document.getElementById('stopRecordBtn');
+        const recordTimer = document.getElementById('recordTimer');
+        const playbackContainer = document.getElementById('playbackContainer');
+        const audioPlayback = document.getElementById('audioPlayback');
+        const clearClipBtn = document.getElementById('clearClipBtn');
+
+        const ctx = waveformCanvas.getContext('2d');
+
+        // --- Audio & Recording State ---
+        let audioContext = null;
+        let mediaStream = null;
+        let sourceNode = null;
+        let analyserNode = null;
+        let animationFrameId = null;
+        let mediaRecorder = null;
+        let recordedChunks = [];
+        let recordedAudioUrl = null;
+        let recordInterval = null;
+        let recordSeconds = 0;
+
+        // Peak hold decay tracking
+        let heldPeak = 0;
+        let peakDecayFrame = 0;
+
+        // --- Utility: Status & Errors ---
+        function setStatus(state, label) {
+            statusText.textContent = label;
+            statusDot.className = 'w-2.5 h-2.5 rounded-full transition-colors duration-200 ';
+            switch (state) {
+                case 'listening':
+                    statusDot.className += 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] animate-pulse';
+                    break;
+                case 'recording':
+                    statusDot.className += 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.8)] animate-pulse';
+                    break;
+                case 'error':
+                    statusDot.className += 'bg-amber-400';
+                    break;
+                default:
+                    statusDot.className += 'bg-slate-500';
+            }
+        }
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorBanner.classList.remove('hidden');
+            setStatus('error', 'Error');
+        }
+
+        function hideError() {
+            errorBanner.classList.add('hidden');
+        }
+
+        dismissError.addEventListener('click', hideError);
+
+        // --- Responsive Canvas Sizing ---
+        function resizeCanvas() {
+            const rect = waveformCanvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            waveformCanvas.width = rect.width * dpr;
+            waveformCanvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (!analyserNode) {
+                drawIdleWaveform(rect.width, rect.height);
+            }
+        }
+
+        function drawIdleWaveform(width, height) {
+            ctx.clearRect(0, 0, width, height);
+            ctx.beginPath();
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // --- Device Enumeration ---
+        async function populateMicrophones() {
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+                    return;
+                }
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const audioInputs = devices.filter(d => d.kind === 'audioinput');
+                const previousValue = micSelect.value;
+
+                micSelect.innerHTML = '';
+                if (audioInputs.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'No microphones found';
+                    micSelect.appendChild(opt);
+                    return;
+                }
+
+                audioInputs.forEach((device, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = device.deviceId;
+                    opt.textContent = device.label || `Microphone ${idx + 1}`;
+                    micSelect.appendChild(opt);
+                });
+
+                // Restore selection if still present
+                if (Array.from(micSelect.options).some(o => o.value === previousValue)) {
+                    micSelect.value = previousValue;
+                }
+            } catch (err) {
+                console.warn('Could not enumerate devices:', err);
+            }
+        }
+
+        // --- Start Microphone ---
+        async function startMicrophone() {
+            hideError();
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showError('Your browser does not support microphone access (getUserMedia). Try a modern browser over HTTPS or localhost.');
+                return;
+            }
+
+            try {
+                // Stop any existing stream first
+                stopMicrophone(false);
+
+                const selectedDeviceId = micSelect.value;
+                const constraints = {
+                    audio: selectedDeviceId ? { deviceId: { exact: selectedDeviceId } } : true,
+                    video: false
+                };
+
+                mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+
+                // Refresh device labels now that permission has been granted
+                await populateMicrophones();
+
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                audioContext = new AudioCtx();
+                analyserNode = audioContext.createAnalyser();
+                analyserNode.fftSize = 2048;
+                analyserNode.smoothingTimeConstant = 0.85;
+
+                sourceNode = audioContext.createMediaStreamSource(mediaStream);
+                sourceNode.connect(analyserNode);
+
+                sampleRateLabel.textContent = `${audioContext.sampleRate} Hz`;
+                waveformIdlePrompt.classList.add('hidden');
+
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                recordBtn.disabled = false;
+                setStatus('listening', 'Listening');
+
+                heldPeak = 0;
+                drawLoop();
+            } catch (err) {
+                console.error('Microphone error:', err);
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    showError('Microphone permission denied. Please allow microphone access in your browser settings and try again.');
+                    setStatus('error', 'Permission Denied');
+                } else if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+                    showError('No microphone detected. Please connect a microphone and try again.');
+                } else {
+                    showError(`Could not start microphone: ${err.message || err.name}`);
+                }
+            }
+        }
+
+        // --- Stop Microphone ---
+        function stopMicrophone(updateStatus = true) {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                stopRecording();
+            }
+
+            if (animationFrameId) {
+                cancelAnimationFrame(animationFrameId);
+                animationFrameId = null;
+            }
+
+            if (sourceNode) {
+                sourceNode.disconnect();
+                sourceNode = null;
+            }
+
+            if (audioContext) {
+                audioContext.close().catch(() => {});
+                audioContext = null;
+            }
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            analyserNode = null;
+            heldPeak = 0;
+
+            // Reset UI
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            recordBtn.disabled = true;
+            sampleRateLabel.textContent = '-- Hz';
+            waveformIdlePrompt.classList.remove('hidden');
+
+            rmsBar.style.width = '0%';
+            peakMarker.style.left = '0%';
+            rmsPercent.textContent = '0%';
+            peakPercent.textContent = '0%';
+            dbValue.textContent = '-∞ dB';
+
+            const rect = waveformCanvas.getBoundingClientRect();
+            drawIdleWaveform(rect.width, rect.height);
+
+            if (updateStatus) {
+                setStatus('ready', 'Ready');
+            }
+        }
+
+        // --- Real-Time Visualizer Loop ---
+        function drawLoop() {
+            if (!analyserNode) return;
+
+            const rect = waveformCanvas.getBoundingClientRect();
+            const width = rect.width;
+            const height = rect.height;
+
+            const bufferLength = analyserNode.fftSize;
+            const dataArray = new Uint8Array(bufferLength);
+            analyserNode.getByteTimeDomainData(dataArray);
+
+            // Compute RMS and Peak amplitude (-1 to 1)
+            let sumSquares = 0;
+            let peak = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const sample = (dataArray[i] - 128) / 128;
+                sumSquares += sample * sample;
+                const absSample = Math.abs(sample);
+                if (absSample > peak) {
+                    peak = absSample;
+                }
+            }
+            const rms = Math.sqrt(sumSquares / bufferLength);
+
+            // Peak hold with smooth decay
+            if (peak > heldPeak) {
+                heldPeak = peak;
+                peakDecayFrame = 0;
+            } else {
+                peakDecayFrame++;
+                if (peakDecayFrame > 18) {
+                    heldPeak = Math.max(peak, heldPeak - 0.015);
+                }
+            }
+
+            // Convert to percentages and approximate dB
+            const rmsPct = Math.min(100, Math.round(rms * 140));
+            const peakPct = Math.min(100, Math.round(heldPeak * 100));
+            const db = rms > 0.0001 ? Math.max(-60, Math.round(20 * Math.log10(rms))) : -60;
+
+            rmsBar.style.width = `${rmsPct}%`;
+            peakMarker.style.left = `calc(${peakPct}% - 2px)`;
+            rmsPercent.textContent = `${rmsPct}%`;
+            peakPercent.textContent = `${peakPct}%`;
+            dbValue.textContent = rms > 0.0001 ? `${db} dB` : '-∞ dB';
+
+            // Draw Waveform
+            ctx.clearRect(0, 0, width, height);
+
+            // Subtle center guide line
+            ctx.beginPath();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.15)';
+            ctx.lineWidth = 1;
+            ctx.moveTo(0, height / 2);
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+
+            // Glowing live waveform path
+            ctx.beginPath();
+            ctx.lineWidth = 2.5;
+            const gradient = ctx.createLinearGradient(0, 0, width, 0);
+            gradient.addColorStop(0, '#10b981');
+            gradient.addColorStop(0.5, '#34d399');
+            gradient.addColorStop(1, '#2dd4bf');
+            ctx.strokeStyle = gradient;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            const sliceWidth = width / bufferLength;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                const v = dataArray[i] / 128.0;
+                const y = (v * height) / 2;
+
+                if (i === 0) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+                x += sliceWidth;
+            }
+
+            ctx.lineTo(width, height / 2);
+            ctx.stroke();
+
+            animationFrameId = requestAnimationFrame(drawLoop);
+        }
+
+        // --- Record & Playback Feature ---
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startRecording() {
+            if (!mediaStream) return;
+            hideError();
+
+            if (typeof MediaRecorder === 'undefined') {
+                showError('Recording is not supported in this browser.');
+                return;
+            }
+
+            try {
+                recordedChunks = [];
+                mediaRecorder = new MediaRecorder(mediaStream);
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data && event.data.size > 0) {
+                        recordedChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = () => {
+                    if (recordedAudioUrl) {
+                        URL.revokeObjectURL(recordedAudioUrl);
+                    }
+                    const blob = new Blob(recordedChunks, { type: recordedChunks[0]?.type || 'audio/webm' });
+                    recordedAudioUrl = URL.createObjectURL(blob);
+                    audioPlayback.src = recordedAudioUrl;
+                    playbackContainer.classList.remove('hidden');
+                };
+
+                mediaRecorder.start();
+
+                // Update UI
+                recordBtn.classList.add('hidden');
+                stopRecordBtn.classList.remove('hidden');
+                stopRecordBtn.disabled = false;
+                recordTimer.classList.remove('hidden');
+                recordSeconds = 0;
+                recordTimer.textContent = '00:00';
+                setStatus('recording', 'Recording...');
+
+                recordInterval = setInterval(() => {
+                    recordSeconds++;
+                    recordTimer.textContent = formatTime(recordSeconds);
+                }, 1000);
+            } catch (err) {
+                console.error('Recording error:', err);
+                showError(`Failed to start recording: ${err.message}`);
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+
+            if (recordInterval) {
+                clearInterval(recordInterval);
+                recordInterval = null;
+            }
+
+            stopRecordBtn.classList.add('hidden');
+            recordBtn.classList.remove('hidden');
+            recordTimer.classList.add('hidden');
+
+            if (mediaStream) {
+                setStatus('listening', 'Listening');
+            } else {
+                setStatus('ready', 'Ready');
+            }
+        }
+
+        function clearClip() {
+            audioPlayback.pause();
+            audioPlayback.removeAttribute('src');
+            if (recordedAudioUrl) {
+                URL.revokeObjectURL(recordedAudioUrl);
+                recordedAudioUrl = null;
+            }
+            playbackContainer.classList.add('hidden');
+        }
+
+        // --- Event Listeners ---
+        startBtn.addEventListener('click', startMicrophone);
+        stopBtn.addEventListener('click', () => stopMicrophone(true));
+        recordBtn.addEventListener('click', startRecording);
+        stopRecordBtn.addEventListener('click', stopRecording);
+        clearClipBtn.addEventListener('click', clearClip);
+
+        // Seamlessly switch microphones if currently listening
+        micSelect.addEventListener('change', () => {
+            if (mediaStream) {
+                startMicrophone();
+            }
+        });
+
+        // Listen for newly plugged/unplugged audio devices
+        if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+            navigator.mediaDevices.addEventListener('devicechange', populateMicrophones);
+        }
+
+        // Initialize canvas & device list on load
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            populateMicrophones();
+        });
+    </script>
+</body>
+</html>
